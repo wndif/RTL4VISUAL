@@ -1,0 +1,7 @@
+numpy>=2.0
+matplotlib>=3.8
+pillow>=10.0
+
+# Optional: frozen CLIP baseline (analysis/e_clip.py)
+# torch>=2.5
+# open_clip_torch>=2.24
