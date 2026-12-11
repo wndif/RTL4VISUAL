@@ -37,17 +37,55 @@ coordinate an image can give back.
 ## What is in the box
 
 ```
-harness/     produce the measurements: mutation, simulation, frame extraction,
-             the 12-D impact signature and four quality metrics
-analysis/    the four tests — this is the part worth reading
-tools/       carrier fetcher, synthetic-manifest generator
-data/        manifest schema and regeneration recipe
-docs/        upstream attribution
+harness/          produce the measurements: mutation, simulation, frame
+                  extraction, the 12-D impact signature and four metrics
+harness/inject/   AST-level injection: the nine classes of the paper,
+                  31 operators (19 from Mantra2, 12 ours)
+analysis/         the four tests — this is the part worth reading
+demo/             a 32×32 design and testbench that run the whole pipeline
+tools/            carrier fetcher, synthetic-manifest generator
+data/             manifest schema and regeneration recipe
+docs/             upstream attribution
 ```
 
 `analysis/` depends on **NumPy only**. No SciPy, no scikit-learn: every
 statistic below is implemented in `analysis/common.py` in a few dozen lines, so
 the numbers in the paper can be audited rather than trusted.
+
+---
+
+## How defects are injected
+
+The paper's taxonomy has nine classes. Eight of them are reachable from
+[Mantra2](https://github.com/wndif/Mantra), whose 19 operators cover assignment,
+expression, bit-vector/access, timing and port edits. Mantra2 also ships the
+**patched PyVerilog front end** the paper refers to: stock PyVerilog 1.2.1 does
+not carry the node ids the operators rely on, so four compatibility files are
+copied over the installed package before parsing.
+
+The remaining classes — **structure, declaration, instantiation, condition**,
+plus the literal-width case — are implemented here in
+`harness/inject/operators.py` and registered in Mantra2's pattern catalogue via
+`harness/inject/patterns_extra.yaml`. Mantra2 imports an operator class from a
+`module:` field when one is declared, so the extensions go through the same
+engine, the same node selection and the same code generator as the upstream
+operators.
+
+| Class | Origin | Operator family (paper, Table 1) | Schemas |
+|---|---|---|---|
+| assignment | Mantra2 | delete/insert assignment, `<=`/`=` flip, target swap | 6 |
+| structure | ours | delete/duplicate case branch, shift case label | 3 |
+| expression | Mantra2 | operator/operand/constant replace, term delete | 3 |
+| declaration | ours | add/drop `signed`, narrow declared range | 2 |
+| instantiation | ours | drop/swap/constify a port connection | 3 |
+| condition | ours | negate, shift bound by one, drop a conjunct | 3 |
+| width | mixed | range ±1, part-select offset, literal width | 7 |
+| port | Mantra2 | flip direction, narrow an output port | 2 |
+| timing | Mantra2 | edge flip, add opposite edge, drop sensitivity entry | 3 |
+
+`harness/inject/taxonomy.py` is the single source of truth for this table; the
+paper's wording for each family is stored next to the schema list, so code and
+manuscript cannot drift apart.
 
 ---
 
@@ -137,19 +175,50 @@ optimism of the published bound.
 
 ---
 
-## Quick start (no dataset needed)
+## Requirements
+
+* **Python 3.11 or 3.12** (the demo and the paper's run were produced on 3.12).
+  PyVerilog 1.2.1 does not install cleanly on newer interpreters.
+* **Icarus Verilog 12.0** — `iverilog` and `vvp` on `PATH`; PyVerilog also shells
+  out to it as a preprocessor.
+* `pip install -r requirements.txt` (NumPy, Pillow, PyYAML, PyVerilog, Mantra2).
+
+Mantra2 is installed from source so the bundled PyVerilog compatibility files
+are available:
 
 ```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
+pip install "mantra2 @ git+https://github.com/wndif/Mantra"
+```
 
+## Quick start: the demo
+
+```bash
+python3.12 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+bash demo/run_demo.sh
+```
+
+The demo is a 32×32 design (`demo/rtl/`) with a testbench that writes a PGM per
+mutant (`demo/tb/`). It runs the whole framework: AST injection over all nine
+classes, Icarus Verilog simulation, frame extraction, the 12-D signature, an
+observability manifest, and one analysis module on top. On a laptop it finishes
+in under a minute; it prints which classes and which schemas actually fired.
+
+```bash
+# same pipeline, different budget
+bash demo/run_demo.sh --per-schema 3 --seed 11
+```
+
+A pure-data smoke test is also available when no simulator is at hand:
+
+```bash
 python tools/make_demo_manifest.py --out manifest_demo --runs runs_demo
 ICME_ROOT=. python analysis/a_variance.py
 ```
 
 `make_demo_manifest.py` writes a synthetic `manifest/` with the real schema
-(including equivalent mutants and deadlocks) so every module can be exercised
-end to end. Its numbers are meaningless; the code paths are not.
+(including equivalent mutants and deadlocks) so every analysis module can be
+exercised. Its numbers are meaningless; the code paths are not.
 
 Every path is derived from `ICME_ROOT` (default `~/ICME/exp`), so the tree can
 live anywhere:

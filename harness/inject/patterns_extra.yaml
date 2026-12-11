@@ -1,0 +1,90 @@
+# Mutation schemas that extend the Mantra2 catalogue with the classes the
+# paper reports but Mantra2 does not cover: structure, declaration,
+# instantiation, condition, and the literal-width case.
+#
+# Mantra2 imports OPClass from `module` when the field is present, so these
+# operators plug into the same engine as the 19 upstream ones.
+patterns:
+  CaseDelete:
+    OPClass: CaseDelete
+    module: inject.operators
+    pattern:
+      - class_name: CaseStatement
+    rates: 0.1
+
+  CaseDuplicate:
+    OPClass: CaseDuplicate
+    module: inject.operators
+    pattern:
+      - class_name: CaseStatement
+    rates: 0.1
+
+  CaseLabelShift:
+    OPClass: CaseLabelShift
+    module: inject.operators
+    pattern:
+      - class_name: CaseStatement
+    rates: 0.1
+
+  SignedToggle:
+    OPClass: SignedToggle
+    module: inject.operators
+    pattern:
+      - class_name: Decl
+    rates: 0.1
+
+  DeclRangeNarrow:
+    OPClass: DeclRangeNarrow
+    module: inject.operators
+    pattern:
+      - class_name: Decl
+    rates: 0.1
+
+  PortDrop:
+    OPClass: PortDrop
+    module: inject.operators
+    pattern:
+      - class_name: Instance
+    rates: 0.1
+
+  PortSwap:
+    OPClass: PortSwap
+    module: inject.operators
+    pattern:
+      - class_name: Instance
+    rates: 0.1
+
+  PortConstify:
+    OPClass: PortConstify
+    module: inject.operators
+    pattern:
+      - class_name: Instance
+    rates: 0.1
+
+  CondNegate:
+    OPClass: CondNegate
+    module: inject.operators
+    pattern:
+      - class_name: IfStatement
+    rates: 0.1
+
+  CondBoundShift:
+    OPClass: CondBoundShift
+    module: inject.operators
+    pattern:
+      - class_name: IfStatement
+    rates: 0.1
+
+  CondDropConjunct:
+    OPClass: CondDropConjunct
+    module: inject.operators
+    pattern:
+      - class_name: IfStatement
+    rates: 0.1
+
+  LiteralWidthShift:
+    OPClass: LiteralWidthShift
+    module: inject.operators
+    pattern:
+      - class_name: IntConst
+    rates: 0.1

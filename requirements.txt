@@ -1,6 +1,9 @@
 numpy>=2.0
 matplotlib>=3.8
 pillow>=10.0
+PyYAML>=6.0
+pyverilog==1.2.1
+mantra2 @ git+https://github.com/wndif/Mantra
 
 # Optional: frozen CLIP baseline (analysis/e_clip.py)
 # torch>=2.5
