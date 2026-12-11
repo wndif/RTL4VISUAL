@@ -41,6 +41,8 @@ harness/          produce the measurements: mutation, simulation, frame
                   extraction, the 12-D impact signature and four metrics
 harness/inject/   AST-level injection: the nine classes of the paper,
                   31 operators (19 from Mantra2, 12 ours)
+harness/miner/    repair mining: 42 queries, repository screening,
+                  fix-commit mining, rule-based labelling
 analysis/         the four tests — this is the part worth reading
 demo/             a 32×32 design and testbench that run the whole pipeline
 tools/            carrier fetcher, synthetic-manifest generator
@@ -231,6 +233,28 @@ $ICME_ROOT/
   manifest/   <arch>_obs.csv, <arch>_sig.csv
 ```
 
+## From repositories to a corpus
+
+`harness/miner/` implements the funnel of §5.1: the 42 queries, the repository
+screening, the fix-commit mining, and the rule-based labelling of every changed
+hunk on the two axes.
+
+```bash
+python -m miner.mine --local ~/repos --out corpus   # already-cloned repos
+python -m miner.mine --github --out corpus --limit 50   # search + clone
+```
+
+| File | Role |
+|---|---|
+| `queries.py` | 12 domain terms × 3 languages + 6 topic queries, `stars:>=2` |
+| `mine.py` | GitHub search or a local clone root → hunk-level `edits.csv` |
+| `label.py` | action (insert/update/delete), construct (nine classes), module |
+
+`edits.csv` is the corpus: one row per changed hunk, with the action, the
+construct class, the module it falls in, and the added/removed text. The
+`--label-only` mode re-labels an existing export without touching the network,
+which is also how the labelling rules are unit-tested.
+
 ## Regenerating the measurements
 
 ```bash
@@ -238,9 +262,12 @@ export ICME_ROOT=$PWD
 bash tools/fetch_carriers.sh
 python harness/make_stim7.py
 python harness/make_test_jpeg.py && python harness/jpeg_to_mem.py
-python harness/campaign.py 6 41        # A
-python harness/campaign_d.py 6 41      # D
-python harness/campaign_bc.py 12 707   # B and C
+
+# AST injection + simulation, one archetype at a time
+python -m inject.campaign --arch A  --per-class 6  --seed 41
+python -m inject.campaign --arch D  --per-class 6  --seed 41
+python -m inject.campaign --arch BC --per-class 12 --seed 707
+
 for x in a b c d; do
   python harness/add_status.py $x
   python harness/obs.py $x
@@ -248,9 +275,12 @@ for x in a b c d; do
 done
 ```
 
-The campaign drivers are deterministic in `(per_class, seed)`: the same pair
-reproduces the same mutant set. Run one campaign at a time — the simulators are
-CPU-bound and a second campaign halves the throughput of both.
+`inject.campaign` drives the same AST injector as the demo: it mutates one
+target file, drops the mutant into a copy of the carrier, compiles and simulates
+it with the carrier's testbench, applies the per-archetype wall-clock cap, and
+extracts the frame. Campaigns are deterministic in `(per-class, seed)`: the same
+pair reproduces the same mutant set. Run one campaign at a time — the simulators
+are CPU-bound and a second campaign halves the throughput of both.
 
 ---
 
